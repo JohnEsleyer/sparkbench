@@ -33,6 +33,9 @@ uint32_t crabboard_millis(void);
 void crabboard_serial_print(const char* s);
 void crabboard_servo_write(uint8_t pin, int angle);
 
+void setup(void);
+void loop(void);
+
 #ifdef __cplusplus
 }
 

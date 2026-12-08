@@ -1,0 +1,12 @@
+[package]
+name = "sparkbench-cli"
+version = "0.1.0"
+edition = "2021"
+description = "CLI toolchain for SparkBench 3D Virtual Arduino Workbench"
+
+[[bin]]
+name = "sparkbench"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
