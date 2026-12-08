@@ -1,0 +1,8 @@
+[project]
+name = "sparkbench"
+version = "0.1.0"
+
+[window]
+width = 1440
+height = 840
+title = "SparkBench — 3D Virtual Arduino Workbench"

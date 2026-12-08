@@ -1,0 +1,77 @@
+package hardware
+
+extern "ube:hardware/mcu@0.2.0" fn "get-pin-snapshot"        host_pin_snapshot() -> []f32
+extern "ube:hardware/mcu@0.2.0" fn "get-mcu-status"          host_mcu_status() -> []i32
+extern "ube:hardware/mcu@0.2.0" fn "get-component-state"     host_comp_state(idx: i32) -> []f32
+extern "ube:hardware/mcu@0.2.0" fn "get-component-name-len"  host_comp_name_len(idx: i32) -> i32
+extern "ube:hardware/mcu@0.2.0" fn "get-component-name-word" host_comp_name_word(idx: i32, w: i32) -> i64
+extern "ube:hardware/mcu@0.2.0" fn "get-warning-len"         host_warn_len() -> i32
+extern "ube:hardware/mcu@0.2.0" fn "get-warning-word"        host_warn_word(w: i32) -> i64
+extern "ube:hardware/mcu@0.2.0" fn "get-serial-count"        host_serial_count() -> i32
+extern "ube:hardware/mcu@0.2.0" fn "get-serial-line-len"     host_serial_len(idx: i32) -> i32
+extern "ube:hardware/mcu@0.2.0" fn "get-serial-line-word"    host_serial_word(idx: i32, w: i32) -> i64
+extern "ube:hardware/mcu@0.2.0" fn "toggle-button"           host_toggle_button(idx: i32)
+extern "ube:hardware/mcu@0.2.0" fn "set-potentiometer"       host_set_pot(idx: i32, pos: f32)
+extern "ube:hardware/mcu@0.2.0" fn "set-led-resistor"        host_set_resistor(idx: i32, ohms: i32)
+extern "ube:hardware/mcu@0.2.0" fn "reset-mcu"               host_reset_mcu()
+
+pub fn pin_snapshot() -> []f32 { return host_pin_snapshot() }
+pub fn mcu_status() -> []i32   { return host_mcu_status() }
+pub fn component_state(idx: i32) -> []f32 { return host_comp_state(idx) }
+pub fn serial_count() -> i32   { return host_serial_count() }
+
+pub fn toggle_button(idx: i32)            { host_toggle_button(idx) }
+pub fn set_potentiometer(idx: i32, p: f32) { host_set_pot(idx, p) }
+pub fn set_led_resistor(idx: i32, r: i32)  { host_set_resistor(idx, r) }
+pub fn reset_mcu()                        { host_reset_mcu() }
+
+pub fn component_name(idx: i32) -> string {
+    let len = host_comp_name_len(idx)
+    if len <= 0 { return "" }
+    let mut sb = StringBuilder.new(len + 1)
+    let mut i = 0
+    while i < len {
+        let word = host_comp_name_word(idx, i / 8)
+        let mut j = 0
+        while j < 8 && i + j < len {
+            sb.append_char(((word >> ((j * 8) as i64)) & 255) as i32)
+            j += 1
+        }
+        i += 8
+    }
+    return sb.to_string()
+}
+
+pub fn active_warning() -> string {
+    let len = host_warn_len()
+    if len <= 0 { return "" }
+    let mut sb = StringBuilder.new(len + 1)
+    let mut i = 0
+    while i < len {
+        let word = host_warn_word(i / 8)
+        let mut j = 0
+        while j < 8 && i + j < len {
+            sb.append_char(((word >> ((j * 8) as i64)) & 255) as i32)
+            j += 1
+        }
+        i += 8
+    }
+    return sb.to_string()
+}
+
+pub fn serial_line(idx: i32) -> string {
+    let len = host_serial_len(idx)
+    if len <= 0 { return "" }
+    let mut sb = StringBuilder.new(len + 1)
+    let mut i = 0
+    while i < len {
+        let word = host_serial_word(idx, i / 8)
+        let mut j = 0
+        while j < 8 && i + j < len {
+            sb.append_char(((word >> ((j * 8) as i64)) & 255) as i32)
+            j += 1
+        }
+        i += 8
+    }
+    return sb.to_string()
+}

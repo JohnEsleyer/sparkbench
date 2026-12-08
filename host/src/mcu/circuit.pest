@@ -1,0 +1,14 @@
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT    = _{ "//" ~ (!"\n" ~ ANY)* }
+
+file       = { SOI ~ statement* ~ EOI }
+statement  = { led_stmt | button_stmt | pot_stmt | servo_stmt }
+
+led_stmt    = { "LED" ~ ident ~ "ON" ~ pin ~ ("WITH" ~ resistor)? }
+button_stmt = { "BUTTON" ~ ident ~ "ON" ~ pin }
+pot_stmt    = { "POT" ~ ident ~ "ON" ~ pin }
+servo_stmt  = { "SERVO" ~ ident ~ "ON" ~ pin }
+
+ident      = @{ (ASCII_ALPHANUMERIC | "_")+ }
+pin        = @{ ("D" | "A")? ~ ASCII_DIGIT+ }
+resistor   = @{ ASCII_DIGIT+ ~ "R"? }

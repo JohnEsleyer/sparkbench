@@ -1,0 +1,240 @@
+package render
+
+import "../math" as math
+import "../color" as color
+
+extern "ube:graphics/text@0.2.0" fn "draw-text" host_text_draw(
+    x: f32, y: f32, size_px: f32,
+    text_ptr: i32, text_len: i32,
+    r: f32, g: f32, b: f32, a: f32
+)
+extern "ube:graphics/text@0.2.0" fn "measure-text" host_text_measure(
+    size_px: f32,
+    text_ptr: i32, text_len: i32
+) -> f32
+
+// Flat vertex layout consumed by the native host:
+//   [x, y, u, v, r, g, b, a]
+// Six vertices (two triangles) per quad, no index buffer required.
+pub struct SpriteBatcher {
+    pub vertices:     []f32,
+    pub vertex_count: i32,
+    pub capacity:     i32
+}
+
+pub fn batcher_new(quad_capacity: i32) -> SpriteBatcher {
+    let mut verts = []f32{}
+    if quad_capacity > 0 {
+        // Reserve once, then reset the length. Push never reallocates for a
+        // batch that fits the requested quad capacity.
+        verts.resize(quad_capacity * 48)
+        verts.clear()
+    }
+    return SpriteBatcher{
+        vertices:     move verts,
+        vertex_count: 0,
+        capacity:     quad_capacity
+    }
+}
+
+pub fn (mut b SpriteBatcher) clear() {
+    b.vertices.clear()
+    b.vertex_count = 0
+}
+
+pub fn (b SpriteBatcher) quad_count() -> i32 {
+    return b.vertex_count / 6
+}
+
+pub fn (b SpriteBatcher) triangle_count() -> i32 {
+    return b.vertex_count / 3
+}
+
+fn (mut b SpriteBatcher) push_vertex(x: f32, y: f32, u: f32, v: f32, r: f32, g: f32, bl: f32, a: f32) {
+    b.vertices.push(x)
+    b.vertices.push(y)
+    b.vertices.push(u)
+    b.vertices.push(v)
+    b.vertices.push(r)
+    b.vertices.push(g)
+    b.vertices.push(bl)
+    b.vertices.push(a)
+    b.vertex_count += 1
+}
+
+pub fn (mut b SpriteBatcher) draw_quad(
+    x: f32, y: f32, w: f32, h: f32,
+    u0: f32, v0: f32, u1: f32, v1: f32,
+    view c: color::Color
+) {
+    let x1 = x
+    let y1 = y
+    let x2 = x + w
+    let y2 = y + h
+
+    // Triangle 1
+    b.push_vertex(x1, y1, u0, v0, c.r, c.g, c.b, c.a)
+    b.push_vertex(x2, y1, u1, v0, c.r, c.g, c.b, c.a)
+    b.push_vertex(x1, y2, u0, v1, c.r, c.g, c.b, c.a)
+
+    // Triangle 2
+    b.push_vertex(x1, y2, u0, v1, c.r, c.g, c.b, c.a)
+    b.push_vertex(x2, y1, u1, v0, c.r, c.g, c.b, c.a)
+    b.push_vertex(x2, y2, u1, v1, c.r, c.g, c.b, c.a)
+}
+
+pub fn (mut b SpriteBatcher) draw_rect(x: f32, y: f32, w: f32, h: f32, view c: color::Color) {
+    b.draw_quad(x, y, w, h, 0.0, 0.0, 1.0, 1.0, c)
+}
+
+pub fn (mut b SpriteBatcher) draw_rect_struct(view r: math::Rect, view c: color::Color) {
+    b.draw_quad(r.x, r.y, r.w, r.h, 0.0, 0.0, 1.0, 1.0, c)
+}
+
+pub fn (mut b SpriteBatcher) draw_rect_rgba(
+    x: f32, y: f32, w: f32, h: f32,
+    cr: f32, cg: f32, cb: f32, ca: f32
+) {
+    let c = color::rgba(cr, cg, cb, ca)
+    b.draw_quad(x, y, w, h, 0.0, 0.0, 1.0, 1.0, c)
+}
+
+pub fn (mut b SpriteBatcher) draw_text_px(
+    view text: string, x: f32, y: f32, size_px: f32, view c: color::Color
+) {
+    host_text_draw(x, y, size_px, text.ptr, text.len, c.r, c.g, c.b, c.a)
+}
+
+pub fn (mut b SpriteBatcher) draw_text(
+    view text: string, x: f32, y: f32, scale: f32, view c: color::Color
+) {
+    host_text_draw(x, y, scale * 10.0, text.ptr, text.len, c.r, c.g, c.b, c.a)
+}
+
+pub fn measure_text_px(view text: string, size_px: f32) -> f32 {
+    return host_text_measure(size_px, text.ptr, text.len)
+}
+
+pub struct Camera2D {
+    pub position:        math::Vec2,
+    pub viewport_width:  f32,
+    pub viewport_height: f32,
+    pub zoom:            f32
+}
+
+pub fn camera_new(width: f32, height: f32) -> Camera2D {
+    return Camera2D{
+        position:        math::vec2_zero(),
+        viewport_width:  width,
+        viewport_height: height,
+        zoom:            1.0
+    }
+}
+
+pub fn (c Camera2D) world_to_screen(world_pos: math::Vec2) -> math::Vec2 {
+    let half_w = c.viewport_width * 0.5
+    let half_h = c.viewport_height * 0.5
+    return math::Vec2{
+        x: (world_pos.x - c.position.x) * c.zoom + half_w,
+        y: (world_pos.y - c.position.y) * c.zoom + half_h
+    }
+}
+
+pub fn (c Camera2D) screen_to_world(screen_pos: math::Vec2) -> math::Vec2 {
+    let half_w = c.viewport_width * 0.5
+    let half_h = c.viewport_height * 0.5
+    let z = if c.zoom > 0.00001 { c.zoom } else { 0.00001 }
+    return math::Vec2{
+        x: (screen_pos.x - half_w) / z + c.position.x,
+        y: (screen_pos.y - half_h) / z + c.position.y
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2D vector primitives. These all emit triangles into the same sprite batch,
+// so they render in the host's 2D overlay pass with alpha blending.
+// ---------------------------------------------------------------------------
+
+pub fn (mut b SpriteBatcher) draw_triangle_rgba(
+    x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32,
+    r: f32, g: f32, bl: f32, a: f32
+) {
+    b.push_vertex(x0, y0, 0.0, 0.0, r, g, bl, a)
+    b.push_vertex(x1, y1, 1.0, 0.0, r, g, bl, a)
+    b.push_vertex(x2, y2, 0.5, 1.0, r, g, bl, a)
+}
+
+pub fn (mut b SpriteBatcher) draw_line(
+    x0: f32, y0: f32, x1: f32, y1: f32, thickness: f32, view c: color::Color
+) {
+    let dx = x1 - x0
+    let dy = y1 - y0
+    let len = math::sqrt(dx * dx + dy * dy)
+    if len < 0.001 { return }
+    let nx = (-dy / len) * (thickness * 0.5)
+    let ny = (dx / len) * (thickness * 0.5)
+
+    let ax = x0 + nx
+    let ay = y0 + ny
+    let bx = x0 - nx
+    let by = y0 - ny
+    let cx = x1 - nx
+    let cy = y1 - ny
+    let dxp = x1 + nx
+    let dyp = y1 + ny
+
+    b.draw_triangle_rgba(ax, ay, bx, by, cx, cy, c.r, c.g, c.b, c.a)
+    b.draw_triangle_rgba(ax, ay, cx, cy, dxp, dyp, c.r, c.g, c.b, c.a)
+}
+
+pub fn (mut b SpriteBatcher) draw_rect_outline(
+    x: f32, y: f32, w: f32, h: f32, thickness: f32, view c: color::Color
+) {
+    let cr = c.r
+    let cg = c.g
+    let cb = c.b
+    let ca = c.a
+    b.draw_rect_rgba(x, y, w, thickness, cr, cg, cb, ca)
+    b.draw_rect_rgba(x, y + h - thickness, w, thickness, cr, cg, cb, ca)
+    b.draw_rect_rgba(x, y, thickness, h, cr, cg, cb, ca)
+    b.draw_rect_rgba(x + w - thickness, y, thickness, h, cr, cg, cb, ca)
+}
+
+pub fn (mut b SpriteBatcher) draw_circle_filled(
+    cx: f32, cy: f32, radius: f32, segments: i32, view c: color::Color
+) {
+    let two_pi: f32 = 6.2831853
+    let cr = c.r
+    let cg = c.g
+    let cb = c.b
+    let ca = c.a
+    let mut i = 0
+    while i < segments {
+        let a0 = ((i as f32) / (segments as f32)) * two_pi
+        let a1 = (((i + 1) as f32) / (segments as f32)) * two_pi
+        let x0 = cx + math::cos(a0) * radius
+        let y0 = cy + math::sin(a0) * radius
+        let x1 = cx + math::cos(a1) * radius
+        let y1 = cy + math::sin(a1) * radius
+        b.draw_triangle_rgba(cx, cy, x0, y0, x1, y1, cr, cg, cb, ca)
+        i += 1
+    }
+}
+
+pub fn (mut b SpriteBatcher) draw_arc(
+    cx: f32, cy: f32, radius: f32,
+    start_rad: f32, end_rad: f32, segments: i32, thickness: f32, view c: color::Color
+) {
+    let span = end_rad - start_rad
+    let mut i = 0
+    while i < segments {
+        let a0 = start_rad + ((i as f32) / (segments as f32)) * span
+        let a1 = start_rad + (((i + 1) as f32) / (segments as f32)) * span
+        let x0 = cx + math::cos(a0) * radius
+        let y0 = cy + math::sin(a0) * radius
+        let x1 = cx + math::cos(a1) * radius
+        let y1 = cy + math::sin(a1) * radius
+        b.draw_line(x0, y0, x1, y1, thickness, color::rgba(c.r, c.g, c.b, c.a))
+        i += 1
+    }
+}

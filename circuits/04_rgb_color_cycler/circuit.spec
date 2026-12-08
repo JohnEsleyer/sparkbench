@@ -1,0 +1,3 @@
+LED red_ch ON D9 WITH 220R
+LED green_ch ON D10 WITH 220R
+LED blue_ch ON D11 WITH 220R

@@ -1,0 +1,571 @@
+package math
+
+// Groot's math core. Everything is a plain value type: no hidden heap
+// allocations, no operator overloading, no GC.
+
+pub struct Vec2 {
+    pub x: f32,
+    pub y: f32
+}
+
+pub fn vec2(x: f32, y: f32) -> Vec2 {
+    return Vec2{ x: x, y: y }
+}
+
+fn sqrt_f32(x: f32) -> f32 {
+    if x <= 0.0 {
+        return 0.0
+    }
+    // Newton-Raphson; deterministic, branch-light and fully in-guest.
+    let mut guess = x * 0.5
+    let mut i = 0
+    while i < 12 {
+        guess = 0.5 * (guess + x / guess)
+        i += 1
+    }
+    return guess
+}
+
+pub fn vec2_zero() -> Vec2 {
+    return Vec2{ x: 0.0, y: 0.0 }
+}
+
+pub fn vec2_one() -> Vec2 {
+    return Vec2{ x: 1.0, y: 1.0 }
+}
+
+pub fn (v Vec2) add(other: Vec2) -> Vec2 {
+    return Vec2{ x: v.x + other.x, y: v.y + other.y }
+}
+
+pub fn (v Vec2) sub(other: Vec2) -> Vec2 {
+    return Vec2{ x: v.x - other.x, y: v.y - other.y }
+}
+
+pub fn (v Vec2) scale(s: f32) -> Vec2 {
+    return Vec2{ x: v.x * s, y: v.y * s }
+}
+
+pub fn (v Vec2) dot(other: Vec2) -> f32 {
+    return v.x * other.x + v.y * other.y
+}
+
+pub fn (v Vec2) len_sq() -> f32 {
+    return v.x * v.x + v.y * v.y
+}
+
+pub fn (v Vec2) len() -> f32 {
+    return sqrt_f32(v.x * v.x + v.y * v.y)
+}
+
+pub fn (v Vec2) normalized() -> Vec2 {
+    let l = v.len()
+    if l > 0.00001 {
+        return Vec2{ x: v.x / l, y: v.y / l }
+    }
+    return vec2_zero()
+}
+
+pub fn (v Vec2) distance_to(other: Vec2) -> f32 {
+    return v.sub(other).len()
+}
+
+pub struct Vec3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32
+}
+
+pub fn vec3(x: f32, y: f32, z: f32) -> Vec3 {
+    return Vec3{ x: x, y: y, z: z }
+}
+
+pub fn vec3_zero() -> Vec3 {
+    return Vec3{ x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn (v Vec3) add(other: Vec3) -> Vec3 {
+    return Vec3{ x: v.x + other.x, y: v.y + other.y, z: v.z + other.z }
+}
+
+pub fn (v Vec3) sub(other: Vec3) -> Vec3 {
+    return Vec3{ x: v.x - other.x, y: v.y - other.y, z: v.z - other.z }
+}
+
+pub fn (v Vec3) scale(s: f32) -> Vec3 {
+    return Vec3{ x: v.x * s, y: v.y * s, z: v.z * s }
+}
+
+pub fn (v Vec3) dot(other: Vec3) -> f32 {
+    return v.x * other.x + v.y * other.y + v.z * other.z
+}
+
+pub fn (v Vec3) len_sq() -> f32 {
+    return v.x * v.x + v.y * v.y + v.z * v.z
+}
+
+pub fn (v Vec3) len() -> f32 {
+    return sqrt_f32(v.x * v.x + v.y * v.y + v.z * v.z)
+}
+
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32
+}
+
+pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    return Rect{ x: x, y: y, w: w, h: h }
+}
+
+pub fn (r Rect) right() -> f32 {
+    return r.x + r.w
+}
+
+pub fn (r Rect) bottom() -> f32 {
+    return r.y + r.h
+}
+
+pub fn (r Rect) center() -> Vec2 {
+    return Vec2{ x: r.x + r.w * 0.5, y: r.y + r.h * 0.5 }
+}
+
+pub fn (r Rect) contains(pt: Vec2) -> bool {
+    return pt.x >= r.x && pt.x <= (r.x + r.w) && pt.y >= r.y && pt.y <= (r.y + r.h)
+}
+
+pub fn (r Rect) intersects(other: Rect) -> bool {
+    return r.x < (other.x + other.w) && (r.x + r.w) > other.x &&
+           r.y < (other.y + other.h) && (r.y + r.h) > other.y
+}
+
+// Column-major 4x4 matrix, matching WebGPU/wgpu's uniform layout.
+pub struct Mat4 {
+    pub m: [16]f32
+}
+
+pub fn mat4_identity() -> Mat4 {
+    return Mat4{
+        m: [16]f32{
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0
+        }
+    }
+}
+
+pub fn (mat Mat4) at(i: i32) -> f32 {
+    return mat.m[i]
+}
+
+pub fn mat4_ortho(left: f32, right: f32, bottom: f32, top: f32, near: f32, far: f32) -> Mat4 {
+    let r_l = right - left
+    let t_b = top - bottom
+    let f_n = far - near
+
+    return Mat4{
+        m: [16]f32{
+            2.0 / r_l,           0.0,                 0.0,                0.0,
+            0.0,                 2.0 / t_b,           0.0,                0.0,
+            0.0,                 0.0,                -1.0 / f_n,          0.0,
+            -(right + left)/r_l, -(top + bottom)/t_b, -near / f_n,        1.0
+        }
+    }
+}
+
+pub fn mat4_mul(a: Mat4, b: Mat4) -> Mat4 {
+    let mut out = Mat4{ m: [16]f32{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0} }
+    let mut col = 0
+    while col < 4 {
+        let mut row = 0
+        while row < 4 {
+            let mut sum = 0.0
+            let mut k = 0
+            while k < 4 {
+                sum += a.m[k * 4 + row] * b.m[col * 4 + k]
+                k += 1
+            }
+            out.m[col * 4 + row] = sum
+            row += 1
+        }
+        col += 1
+    }
+    return out
+}
+
+pub fn mat4_transform_point(mat: Mat4, x: f32, y: f32) -> Vec2 {
+    let cx = mat.m[0] * x + mat.m[4] * y + mat.m[12]
+    let cy = mat.m[1] * x + mat.m[5] * y + mat.m[13]
+    let w = mat.m[3] * x + mat.m[7] * y + mat.m[15]
+    if w != 0.0 && w != 1.0 {
+        return Vec2{ x: cx / w, y: cy / w }
+    }
+    return Vec2{ x: cx, y: cy }
+}
+
+pub struct Transform {
+    pub position: Vec2,
+    pub rotation: f32,
+    pub scale: Vec2
+}
+
+pub fn transform_default() -> Transform {
+    return Transform{
+        position: vec2_zero(),
+        rotation: 0.0,
+        scale: Vec2{ x: 1.0, y: 1.0 }
+    }
+}
+
+pub fn transform_at(x: f32, y: f32) -> Transform {
+    return Transform{
+        position: vec2(x, y),
+        rotation: 0.0,
+        scale: Vec2{ x: 1.0, y: 1.0 }
+    }
+}
+
+pub fn (v Vec3) normalized() -> Vec3 {
+    let l = v.len()
+    if l > 0.00001 {
+        return Vec3{ x: v.x / l, y: v.y / l, z: v.z / l }
+    }
+    return vec3_zero()
+}
+
+pub fn (v Vec3) cross(other: Vec3) -> Vec3 {
+    return Vec3{
+        x: v.y * other.z - v.z * other.y,
+        y: v.z * other.x - v.x * other.z,
+        z: v.x * other.y - v.y * other.x
+    }
+}
+
+pub fn sin(x: f32) -> f32 {
+    let pi: f32 = 3.141592653589793
+    let two_pi: f32 = 6.283185307179586
+    let mut rad = x
+    while rad > pi {
+        rad -= two_pi
+    }
+    while rad < -pi {
+        rad += two_pi
+    }
+    let x2 = rad * rad
+    let x3 = rad * x2
+    let x5 = x3 * x2
+    let x7 = x5 * x2
+    return rad - (x3 / 6.0) + (x5 / 120.0) - (x7 / 5040.0)
+}
+
+pub fn cos(x: f32) -> f32 {
+    return sin(1.57079632679 - x)
+}
+
+pub fn tan(x: f32) -> f32 {
+    let c = cos(x)
+    if c == 0.0 {
+        return 0.0
+    }
+    return sin(x) / c
+}
+
+// Scalar helpers shared by gameplay and HUD code.
+pub fn sqrt(x: f32) -> f32 {
+    return sqrt_f32(x)
+}
+
+pub fn abs(x: f32) -> f32 {
+    if x < 0.0 { return -x }
+    return x
+}
+
+pub fn min(a: f32, b: f32) -> f32 {
+    if a < b { return a }
+    return b
+}
+
+pub fn max(a: f32, b: f32) -> f32 {
+    if a > b { return a }
+    return b
+}
+
+pub fn clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { return lo }
+    if x > hi { return hi }
+    return x
+}
+
+pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    return a + (b - a) * t
+}
+
+pub fn sign(x: f32) -> f32 {
+    if x > 0.0 { return 1.0 }
+    if x < 0.0 { return -1.0 }
+    return 0.0
+}
+
+// Axis-aligned rotations, column-major to match mat4_mul.
+pub fn mat4_rotate_x(rad: f32) -> Mat4 {
+    let c = cos(rad)
+    let s = sin(rad)
+    return Mat4{
+        m: [16]f32{
+            1.0, 0.0, 0.0, 0.0,
+            0.0,   c,   s, 0.0,
+            0.0,  -s,   c, 0.0,
+            0.0, 0.0, 0.0, 1.0
+        }
+    }
+}
+
+pub fn mat4_rotate_y(rad: f32) -> Mat4 {
+    let c = cos(rad)
+    let s = sin(rad)
+    return Mat4{
+        m: [16]f32{
+              c, 0.0,  -s, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+              s, 0.0,   c, 0.0,
+            0.0, 0.0, 0.0, 1.0
+        }
+    }
+}
+
+pub fn mat4_rotate_z(rad: f32) -> Mat4 {
+    let c = cos(rad)
+    let s = sin(rad)
+    return Mat4{
+        m: [16]f32{
+              c,   s, 0.0, 0.0,
+             -s,   c, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0
+        }
+    }
+}
+
+// Perspective projection matching WebGPU clip space [0, 1]
+pub fn mat4_perspective(fov_rad: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+    let f = 1.0 / tan(fov_rad * 0.5)
+    let range = far - near
+    return Mat4{
+        m: [16]f32{
+            f / aspect, 0.0, 0.0,                        0.0,
+            0.0,        f,   0.0,                        0.0,
+            0.0,        0.0, -far / range,              -1.0,
+            0.0,        0.0, -(far * near) / range,      0.0
+        }
+    }
+}
+
+pub fn mat4_look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
+    let f = target.sub(eye).normalized()
+    let s = f.cross(up).normalized()
+    let u = s.cross(f)
+
+    return Mat4{
+        m: [16]f32{
+            s.x,           u.x,          -f.x,          0.0,
+            s.y,           u.y,          -f.y,          0.0,
+            s.z,           u.z,          -f.z,          0.0,
+            -s.dot(eye),   -u.dot(eye),   f.dot(eye),   1.0
+        }
+    }
+}
+
+pub fn mat4_translate(x: f32, y: f32, z: f32) -> Mat4 {
+    return Mat4{
+        m: [16]f32{
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            x,   y,   z,   1.0
+        }
+    }
+}
+
+pub fn mat4_scale(sx: f32, sy: f32, sz: f32) -> Mat4 {
+    return Mat4{
+        m: [16]f32{
+            sx,  0.0, 0.0, 0.0,
+            0.0, sy,  0.0, 0.0,
+            0.0, 0.0, sz,  0.0,
+            0.0, 0.0, 0.0, 1.0
+        }
+    }
+}
+
+pub struct Quat {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub w: f32
+}
+
+pub fn quat_identity() -> Quat {
+    return Quat{ x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
+}
+
+pub fn quat(x: f32, y: f32, z: f32, w: f32) -> Quat {
+    return Quat{ x: x, y: y, z: z, w: w }
+}
+
+pub fn quat_from_axis_angle(axis: Vec3, angle_rad: f32) -> Quat {
+    let half = angle_rad * 0.5
+    let s = sin(half)
+    let a = axis.normalized()
+    return Quat{
+        x: a.x * s,
+        y: a.y * s,
+        z: a.z * s,
+        w: cos(half)
+    }
+}
+
+pub fn (q Quat) to_mat4() -> Mat4 {
+    let x2 = q.x + q.x
+    let y2 = q.y + q.y
+    let z2 = q.z + q.z
+    let xx = q.x * x2
+    let xy = q.x * y2
+    let xz = q.x * z2
+    let yy = q.y * y2
+    let yz = q.y * z2
+    let zz = q.z * z2
+    let wx = q.w * x2
+    let wy = q.w * y2
+    let wz = q.w * z2
+
+    return Mat4{
+        m: [16]f32{
+            1.0 - (yy + zz), xy + wz,         xz - wy,         0.0,
+            xy - wz,         1.0 - (xx + zz), yz + wx,         0.0,
+            xz + wy,         yz - wx,         1.0 - (xx + yy), 0.0,
+            0.0,             0.0,             0.0,             1.0
+        }
+    }
+}
+
+pub struct Plane {
+    pub normal: Vec3,
+    pub d: f32
+}
+
+pub struct Frustum {
+    pub planes: [6]Plane
+}
+
+pub fn frustum_from_matrix(m: Mat4) -> Frustum {
+    let row0 = Vec3{ x: m.m[0], y: m.m[4], z: m.m[8] }
+    let w0 = m.m[12]
+    let row1 = Vec3{ x: m.m[1], y: m.m[5], z: m.m[9] }
+    let w1 = m.m[13]
+    let row2 = Vec3{ x: m.m[2], y: m.m[6], z: m.m[10] }
+    let w2 = m.m[14]
+    let row3 = Vec3{ x: m.m[3], y: m.m[7], z: m.m[11] }
+    let w3 = m.m[15]
+
+    let left_n = row3.add(row0)
+    let left_d = w3 + w0
+    let right_n = row3.sub(row0)
+    let right_d = w3 - w0
+
+    let bottom_n = row3.add(row1)
+    let bottom_d = w3 + w1
+    let top_n = row3.sub(row1)
+    let top_d = w3 - w1
+
+    let near_n = Vec3{ x: row2.x, y: row2.y, z: row2.z }
+    let near_d = w2
+    let far_n = row3.sub(row2)
+    let far_d = w3 - w2
+
+    return Frustum{
+        planes: [6]Plane{
+            Plane{ normal: left_n.normalized(), d: left_d },
+            Plane{ normal: right_n.normalized(), d: right_d },
+            Plane{ normal: bottom_n.normalized(), d: bottom_d },
+            Plane{ normal: top_n.normalized(), d: top_d },
+            Plane{ normal: near_n.normalized(), d: near_d },
+            Plane{ normal: far_n.normalized(), d: far_d }
+        }
+    }
+}
+
+pub struct AABB3D {
+    pub min: Vec3,
+    pub max: Vec3
+}
+
+pub fn aabb3d(min: Vec3, max: Vec3) -> AABB3D {
+    return AABB3D{ min: move min, max: move max }
+}
+
+pub fn quat_mul(a: Quat, b: Quat) -> Quat {
+    return Quat{
+        x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    }
+}
+
+// Compose XYZ Euler degrees exactly like Macaron's rot: [rx, ry, rz].
+pub fn quat_from_euler_deg(rx: f32, ry: f32, rz: f32) -> Quat {
+    let deg2rad: f32 = 0.0174532925
+    let qx = quat_from_axis_angle(vec3(1.0, 0.0, 0.0), rx * deg2rad)
+    let qy = quat_from_axis_angle(vec3(0.0, 1.0, 0.0), ry * deg2rad)
+    let qz = quat_from_axis_angle(vec3(0.0, 0.0, 1.0), rz * deg2rad)
+    return quat_mul(qz, quat_mul(qy, qx))
+}
+
+// Scale -> Rotate -> Translate, matching Macaron's GetLocalMatrix().
+pub fn mat4_from_trs(pos: Vec3, rot: Quat, scale: Vec3) -> Mat4 {
+    let t = mat4_translate(pos.x, pos.y, pos.z)
+    let r = rot.to_mat4()
+    let s = mat4_scale(scale.x, scale.y, scale.z)
+    return mat4_mul(t, mat4_mul(r, s))
+}
+
+// Arvo's method: transform center and half-extents for cheap frustum culling.
+pub fn aabb3d_transform(view box: AABB3D, view m: Mat4) -> AABB3D {
+    let cx = (box.min.x + box.max.x) * 0.5
+    let cy = (box.min.y + box.max.y) * 0.5
+    let cz = (box.min.z + box.max.z) * 0.5
+    let ex = (box.max.x - box.min.x) * 0.5
+    let ey = (box.max.y - box.min.y) * 0.5
+    let ez = (box.max.z - box.min.z) * 0.5
+
+    let wcx = m.m[0]*cx + m.m[4]*cy + m.m[8]*cz + m.m[12]
+    let wcy = m.m[1]*cx + m.m[5]*cy + m.m[9]*cz + m.m[13]
+    let wcz = m.m[2]*cx + m.m[6]*cy + m.m[10]*cz + m.m[14]
+
+    let wex = abs(m.m[0])*ex + abs(m.m[4])*ey + abs(m.m[8])*ez
+    let wey = abs(m.m[1])*ex + abs(m.m[5])*ey + abs(m.m[9])*ez
+    let wez = abs(m.m[2])*ex + abs(m.m[6])*ey + abs(m.m[10])*ez
+
+    return AABB3D{
+        min: vec3(wcx - wex, wcy - wey, wcz - wez),
+        max: vec3(wcx + wex, wcy + wey, wcz + wez)
+    }
+}
+
+pub fn (f Frustum) intersects_aabb(box: AABB3D) -> bool {
+    let mut i = 0
+    while i < 6 {
+        let p = f.planes[i]
+        let px = if p.normal.x > 0.0 { box.max.x } else { box.min.x }
+        let py = if p.normal.y > 0.0 { box.max.y } else { box.min.y }
+        let pz = if p.normal.z > 0.0 { box.max.z } else { box.min.z }
+        let dist = p.normal.x * px + p.normal.y * py + p.normal.z * pz + p.d
+        if dist < 0.0 {
+            return false
+        }
+        i += 1
+    }
+    return true
+}

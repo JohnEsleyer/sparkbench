@@ -1,0 +1,35 @@
+package ube:hardware@0.2.0;
+
+interface mcu {
+    /// Returns 20 pins * 5 floats = 100 floats:
+    /// [mode (0=In,1=Out,2=Pullup), state (0/1), pwm (0..255), analog_in (0..1023), current_ma]
+    get-pin-snapshot: func() -> list<f32>;
+
+    /// Returns 5 u32s:
+    /// [total_ma, is_browned_out (0/1), millis_lo, component_count, has_warning (0/1)]
+    get-mcu-status: func() -> list<u32>;
+
+    /// Returns 6 floats for component `idx`:
+    /// [kind (0=Led,1=Button,2=Pot,3=Servo), pin, param1, param2, flags, 0.0]
+    /// - Led:    param1 = resistor_ohms (0 if none), param2 = duty_cycle, flags = bit0:lit | bit1:burned_out
+    /// - Button: param1 = is_pressed (0/1)
+    /// - Pot:    param1 = wiper_pos (0.0..1.0), param2 = adc_value
+    /// - Servo:  param1 = angle_deg (0..180)
+    get-component-state: func(idx: u32) -> list<f32>;
+
+    get-component-name-len: func(idx: u32) -> u32;
+    get-component-name-word: func(idx: u32, word-idx: u32) -> u64;
+
+    get-warning-len: func() -> u32;
+    get-warning-word: func(word-idx: u32) -> u64;
+
+    get-serial-count: func() -> u32;
+    get-serial-line-len: func(idx: u32) -> u32;
+    get-serial-line-word: func(idx: u32, word-idx: u32) -> u64;
+
+    /// Interactive workbench controls
+    toggle-button: func(idx: u32);
+    set-potentiometer: func(idx: u32, pos: f32);
+    set-led-resistor: func(idx: u32, ohms: u32);
+    reset-mcu: func();
+}
